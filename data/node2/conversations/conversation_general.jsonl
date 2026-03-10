@@ -2,3 +2,5 @@
 {"conversation": "general", "sender": "bob", "text": "still works", "seq_no": 2, "term": 2, "leader_id": 2}
 {"conversation": "general", "sender": "alice", "text": "hello", "seq_no": 1, "term": 1, "leader_id": 1}
 {"conversation": "general", "sender": "bob", "text": "still works", "seq_no": 2, "term": 2, "leader_id": 2}
+{"conversation": "general", "sender": "alice", "text": "hello", "seq_no": 1, "term": 1, "leader_id": 1}
+{"conversation": "general", "sender": "bob", "text": "still works", "seq_no": 2, "term": 2, "leader_id": 2}

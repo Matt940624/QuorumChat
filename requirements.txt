@@ -1,1 +1,6 @@
 # No third-party runtime dependencies required for MVP.
+fastapi
+uvicorn
+requests
+jinja2
+pydantic

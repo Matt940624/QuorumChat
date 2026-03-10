@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>QuorumChat Dashboard</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 24px; }
+    .row { display: flex; gap: 16px; margin-bottom: 20px; }
+    .card {
+      border: 1px solid #ccc;
+      border-radius: 10px;
+      padding: 16px;
+      min-width: 220px;
+    }
+    .wide { flex: 1; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border-bottom: 1px solid #ddd; padding: 8px; text-align: left; }
+    input, button { padding: 8px; margin-right: 8px; }
+    .mono { font-family: monospace; }
+  </style>
+</head>
+<body>
+  <h1>QuorumChat Dashboard</h1>
+
+  <div class="row">
+    <div class="card">
+      <h3>Leader</h3>
+      <div id="leader">-</div>
+    </div>
+    <div class="card">
+      <h3>Alive Nodes</h3>
+      <div id="alive-count">-</div>
+    </div>
+    <div class="card">
+      <h3>Committed Messages</h3>
+      <div id="msg-count">-</div>
+    </div>
+  </div>
+
+  <div class="row" id="nodes-row"></div>
+
+  <div class="row">
+    <div class="card wide">
+      <h3>Send Message</h3>
+      <input id="conversation_id" placeholder="conversation_id" value="general" />
+      <input id="sender" placeholder="sender" value="alice" />
+      <input id="text" placeholder="message" value="hello world" />
+      <input id="target_node" placeholder="target node" value="1" />
+      <button onclick="sendMessage()">Send</button>
+      <pre id="send-result"></pre>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="card wide">
+      <h3>Committed Log</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Seq</th>
+            <th>Conversation</th>
+            <th>Sender</th>
+            <th>Text</th>
+          </tr>
+        </thead>
+        <tbody id="messages-body"></tbody>
+      </table>
+    </div>
+
+    <div class="card wide">
+      <h3>Event Feed</h3>
+      <div id="events" class="mono"></div>
+    </div>
+  </div>
+
+  <script>
+    async function refresh() {
+      const res = await fetch('/state');
+      const state = await res.json();
+
+      document.getElementById('leader').textContent = state.leader_id ?? '-';
+
+      const nodes = Object.values(state.nodes || {});
+      const alive = nodes.filter(n => n.alive).length;
+      document.getElementById('alive-count').textContent = `${alive}/${nodes.length}`;
+      document.getElementById('msg-count').textContent = (state.messages || []).length;
+
+      const nodesRow = document.getElementById('nodes-row');
+      nodesRow.innerHTML = '';
+      for (const [nodeId, node] of Object.entries(state.nodes || {})) {
+        const div = document.createElement('div');
+        div.className = 'card';
+        div.innerHTML = `
+          <h3>Node ${nodeId}</h3>
+          <div>Status: ${node.alive ? 'alive' : 'dead'}</div>
+          <div>Role: ${node.role}</div>
+          <div>Leader: ${node.leader_id ?? '-'}</div>
+          <div>View: ${node.view_id ?? '-'}</div>
+          <div>Log Len: ${node.log_len}</div>
+        `;
+        nodesRow.appendChild(div);
+      }
+
+      const messagesBody = document.getElementById('messages-body');
+      messagesBody.innerHTML = '';
+      for (const msg of (state.messages || [])) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${msg.seq_no ?? '-'}</td>
+          <td>${msg.conversation ?? '-'}</td>
+          <td>${msg.sender ?? '-'}</td>
+          <td>${msg.text ?? '-'}</td>
+        `;
+        messagesBody.appendChild(tr);
+      }
+
+      const eventsDiv = document.getElementById('events');
+      eventsDiv.innerHTML = (state.events || [])
+        .map(e => `[${e.ts}] node ${e.node_id}: ${e.event} ${JSON.stringify(e.data)}`)
+        .join('<br>');
+    }
+
+    async function sendMessage() {
+      const payload = {
+        conversation_id: document.getElementById('conversation_id').value,
+        sender: document.getElementById('sender').value,
+        text: document.getElementById('text').value,
+        target_node: document.getElementById('target_node').value
+      };
+
+      const res = await fetch('/send-message', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+      });
+
+      const data = await res.json();
+      document.getElementById('send-result').textContent = JSON.stringify(data, null, 2);
+      setTimeout(refresh, 300);
+    }
+
+    refresh();
+    setInterval(refresh, 1000);
+  </script>
+</body>
+</html>

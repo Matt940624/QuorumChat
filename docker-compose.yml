@@ -1,19 +1,44 @@
+# services:
+#   node1:
+#     build: .
+#     command: ["python", "-m", "app.main", "node", "--config", "configs/cluster.local.json", "--node-id", "1"]
+#     volumes:
+#       - ./data/node1:/app/data/node1
+#     network_mode: host
+#   node2:
+#     build: .
+#     command: ["python", "-m", "app.main", "node", "--config", "configs/cluster.local.json", "--node-id", "2"]
+#     volumes:
+#       - ./data/node2:/app/data/node2
+#     network_mode: host
+#   node3:
+#     build: .
+#     command: ["python", "-m", "app.main", "node", "--config", "configs/cluster.local.json", "--node-id", "3"]
+#     volumes:
+#       - ./data/node3:/app/data/node3
+#     network_mode: host
 services:
+
+  dashboard:
+    build: .
+    command: uvicorn dashboard.app:app --host 0.0.0.0 --port 8000
+    ports:
+      - "8000:8000"
+
   node1:
     build: .
-    command: ["python", "-m", "app.main", "node", "--config", "configs/cluster.local.json", "--node-id", "1"]
-    volumes:
-      - ./data/node1:/app/data/node1
-    network_mode: host
+    command: python -m app.main node --config configs/cluster.docker.json --node-id 1
+    depends_on:
+      - dashboard
+
   node2:
     build: .
-    command: ["python", "-m", "app.main", "node", "--config", "configs/cluster.local.json", "--node-id", "2"]
-    volumes:
-      - ./data/node2:/app/data/node2
-    network_mode: host
+    command: python -m app.main node --config configs/cluster.docker.json --node-id 2
+    depends_on:
+      - dashboard
+
   node3:
     build: .
-    command: ["python", "-m", "app.main", "node", "--config", "configs/cluster.local.json", "--node-id", "3"]
-    volumes:
-      - ./data/node3:/app/data/node3
-    network_mode: host
+    command: python -m app.main node --config configs/cluster.docker.json --node-id 3
+    depends_on:
+      - dashboard

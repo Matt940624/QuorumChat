@@ -1,0 +1,7 @@
+{
+  "nodes": [
+    { "id": 1, "host": "node1", "port": 9101, "data_dir": "data/node1" },
+    { "id": 2, "host": "node2", "port": 9102, "data_dir": "data/node2" },
+    { "id": 3, "host": "node3", "port": 9103, "data_dir": "data/node3" }
+  ]
+}

@@ -4,6 +4,16 @@ import asyncio
 from pathlib import Path
 from typing import Any, Dict
 
+from typing import Dict, List, Any
+from collections import deque
+import time
+import requests
+import os
+
+
+DASHBOARD_URL = os.getenv("DASHBOARD_URL", "http://dashboard:8000")
+
+
 from app.cluster.heartbeat import failure_detector_loop, heartbeat_loop
 from app.cluster.membership import MembershipState
 from app.cluster.node_registry import NodeRegistry
@@ -50,6 +60,40 @@ class QuorumNode:
 
     def log_event(self, message: str) -> None:
         print(f"[node {self.node_id}] {message}", flush=True)
+    
+    async def report_event(self, event: str, data: dict):
+        try:
+            requests.post(
+                f"{DASHBOARD_URL}/events",
+                json={
+                    "node_id": str(self.node_id),
+                    "event": event,
+                    "data": data
+                },
+                timeout=0.5
+            )
+        except Exception:
+            pass
+
+
+    async def report_state(self):
+        try:
+            role = "leader" if self.membership.leader_id == self.node_id else "follower"
+
+            requests.post(
+                f"{DASHBOARD_URL}/node-state",
+                json={
+                    "node_id": str(self.node_id),
+                    "alive": True,
+                    "role": role,
+                    "leader_id": str(self.membership.leader_id) if self.membership.leader_id is not None else None,
+                    "log_len": len(self.rlog.all_committed()),
+                    "view_id": self.membership.term
+                },
+                timeout=0.5
+            )
+        except Exception:
+            pass
 
     async def start(self) -> None:
         server = await asyncio.start_server(self.handle_connection, self.node_cfg.host, self.node_cfg.port)
@@ -89,8 +133,24 @@ class QuorumNode:
             return envelope("HEARTBEAT_ACK", status="ok", leader_id=self.membership.leader_id, term=self.membership.term)
 
         if message_type == "CLIENT_SEND":
+            await self.report_event(
+                "message_received",
+                {
+                    "conversation": payload["conversation"],
+                    "sender": payload["sender"],
+                    "text": payload["text"],
+                    "ingress_node": self.node_id,
+                },
+            )
             if self.membership.leader_id != self.node_id:
                 leader = self.registry.get(self.membership.leader_id)
+                await self.report_event(
+                    "forward_to_leader",
+                    {
+                        "from_node": self.node_id,
+                        "leader_id": self.membership.leader_id,
+                    },
+                )
                 forwarded = await send_request(
                     leader.host,
                     leader.port,
@@ -128,12 +188,23 @@ class QuorumNode:
             self.membership.mark_seen(from_node)
             message = chat_message_from_dict(payload["message"])
             self.rlog.add_follower_pending(message)
+            await self.report_event(
+                "append_received",
+                {
+                    "seq_no": message.seq_no,
+                    "leader_id": from_node,
+                },
+            )
             return envelope("APPEND_ACK", status="ok", seq_no=message.seq_no, node_id=self.node_id)
 
         if message_type == "COMMIT":
             seq_no = int(payload["seq_no"])
             committed = self.rlog.commit(seq_no)
             self.persist_message(committed)
+            await self.report_event(
+                "message_committed",
+                {"message": committed.to_dict(), "node_id": self.node_id},
+            )
             return envelope("COMMIT_ACK", status="ok", seq_no=seq_no)
 
         if message_type == "STATUS":

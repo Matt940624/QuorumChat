@@ -28,6 +28,14 @@ async def replicate_client_message(
         leader_id=node.node_id,
     )
     node.rlog.add_pending(message, initial_acks={node.node_id})
+    await node.report_event(
+        "append_sent",
+        {
+            "seq_no": seq_no,
+            "conversation": conversation,
+            "sender": sender,
+        },
+    )
 
     alive_peers = [peer_id for peer_id in sorted(node.membership.alive_nodes) if peer_id != node.node_id]
     append_payload = envelope("APPEND", from_node=node.node_id, message=message.to_dict())
@@ -49,6 +57,10 @@ async def replicate_client_message(
     for peer_id, ok in results:
         if ok:
             node.rlog.mark_acked(seq_no, peer_id)
+            await node.report_event(
+                "append_acked",
+                {"seq_no": seq_no, "from_node": peer_id},
+            )
 
     required = quorum_size(len(node.membership.alive_nodes))
     ack_count = len(node.rlog.pending_by_seq[seq_no].acked_nodes)
@@ -58,6 +70,10 @@ async def replicate_client_message(
 
     committed = node.rlog.commit(seq_no)
     node.persist_message(committed)
+    await node.report_event(
+        "message_committed",
+        {"message": committed.to_dict(), "node_id": node.node_id},
+    )
 
     commit_payload = envelope("COMMIT", from_node=node.node_id, seq_no=seq_no)
     await asyncio.gather(
