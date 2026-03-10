@@ -1,0 +1,10 @@
+{
+  "heartbeat_interval_sec": 1.0,
+  "failure_timeout_sec": 3.0,
+  "append_timeout_sec": 2.0,
+  "nodes": [
+    {"id": 1, "host": "127.0.0.1", "port": 9101, "data_dir": "data/node1"},
+    {"id": 2, "host": "127.0.0.1", "port": 9102, "data_dir": "data/node2"},
+    {"id": 3, "host": "127.0.0.1", "port": 9103, "data_dir": "data/node3"}
+  ]
+}
