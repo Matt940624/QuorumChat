@@ -7,7 +7,7 @@ from collections import deque
 import time
 import requests
 import os
-from app.api.client import send_chat_message
+from app.api.client import send_chat_message, send_crash_command
 # from app.config import load_cluster_config
 
 # config = load_cluster_config("configs/cluster.docker.json")
@@ -49,17 +49,30 @@ class SendMessagePayload(BaseModel):
     text: str
     target_node: str = "1"
 
+class KillNodePayload(BaseModel):
+    target_node: str
+
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request):
     return templates.TemplateResponse("index.html", {"request": request})
 
 @app.get("/state")
 async def get_state():
-    # deque is not JSON serializable by default
     state = dict(cluster_state)
     state["events"] = list(cluster_state["events"])
-    return JSONResponse(state)
 
+    now = time.time()
+    derived_nodes = {}
+
+    for node_id, node in cluster_state["nodes"].items():
+        node_copy = dict(node)
+        reported_at = node_copy.get("reported_at", 0)
+        if now - reported_at > 3.0:
+            node_copy["alive"] = False
+        derived_nodes[node_id] = node_copy
+
+    state["nodes"] = derived_nodes
+    return JSONResponse(state)
 @app.post("/events")
 async def post_event(payload: EventPayload):
     entry = {
@@ -82,12 +95,15 @@ async def post_event(payload: EventPayload):
 
 @app.post("/node-state")
 async def post_node_state(payload: NodeStatePayload):
-    cluster_state["nodes"][payload.node_id] = payload.model_dump()
+    node_state = payload.model_dump()
+    node_state["reported_at"] = time.time()
+    cluster_state["nodes"][payload.node_id] = node_state
+
     if payload.leader_id is not None:
         cluster_state["leader_id"] = str(payload.leader_id)
+
     return {"ok": True}
 
-from app.api.client import send_chat_message
 
 
 
@@ -105,3 +121,11 @@ async def send_message(payload: SendMessagePayload):
         payload.text,
     )
     return {"ok": ok}
+
+@app.post("/kill-node")
+async def kill_node(payload: KillNodePayload):
+    result = await send_crash_command(
+        cluster_config,
+        int(payload.target_node),
+    )
+    return {"ok": True, "result": result}

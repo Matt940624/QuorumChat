@@ -208,6 +208,7 @@ class QuorumNode:
             return envelope("COMMIT_ACK", status="ok", seq_no=seq_no)
 
         if message_type == "STATUS":
+
             return envelope(
                 "STATUS_ACK",
                 status="ok",
@@ -217,5 +218,18 @@ class QuorumNode:
                 alive_nodes=sorted(self.membership.alive_nodes),
                 committed=[msg.to_dict() for msg in self.rlog.all_committed()],
             )
+        if message_type == "CRASH_NODE":
+            await self.report_event(
+                "node_crash_requested",
+                {"node_id": self.node_id},
+            )
 
+            loop = asyncio.get_running_loop()
+            loop.call_later(0.1, os._exit, 1)
+
+            return envelope(
+                "CRASH_NODE_ACK",
+                status="ok",
+                node_id=self.node_id,
+            )
         return envelope("UNKNOWN", status="error", error=f"unknown message type: {message_type}")

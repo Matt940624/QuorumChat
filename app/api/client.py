@@ -32,3 +32,13 @@ async def send_chat_message(
 async def fetch_status(config: ClusterConfig, node_id: int) -> Dict[str, Any]:
     target = config.node_map[node_id]
     return await send_request(target.host, target.port, envelope("STATUS"), timeout=2.0)
+
+
+async def send_crash_command(config: ClusterConfig, node_id: int) -> Dict[str, Any]:
+    target = config.node_map[node_id]
+    return await send_request(
+        target.host,
+        target.port,
+        envelope("CRASH_NODE"),
+        timeout=2.0,
+    )

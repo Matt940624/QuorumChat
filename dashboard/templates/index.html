@@ -4,56 +4,346 @@
   <meta charset="utf-8" />
   <title>QuorumChat Dashboard</title>
   <style>
-    body { font-family: Arial, sans-serif; margin: 24px; }
-    .row { display: flex; gap: 16px; margin-bottom: 20px; }
-    .card {
-      border: 1px solid #ccc;
-      border-radius: 10px;
-      padding: 16px;
-      min-width: 220px;
+    :root {
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --card-muted: #f8fafc;
+      --border: #e5e7eb;
+      --text: #111827;
+      --muted: #6b7280;
+      --blue: #2563eb;
+      --blue-soft: #eff6ff;
+      --red: #dc2626;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+      --radius: 16px;
     }
-    .wide { flex: 1; }
-    table { width: 100%; border-collapse: collapse; }
-    th, td { border-bottom: 1px solid #ddd; padding: 8px; text-align: left; }
-    input, button { padding: 8px; margin-right: 8px; }
-    .mono { font-family: monospace; }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: Inter, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    h1 {
+      margin: 0 0 20px 0;
+      font-size: 40px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .row {
+      display: flex;
+      gap: 18px;
+      margin-bottom: 18px;
+      align-items: stretch;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      flex: 1;
+      min-width: 0;
+      box-shadow: var(--shadow);
+    }
+
+    .wide {
+      flex: 1 1 0;
+    }
+
+    .top-summary {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+
+    .summary-pill {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+    }
+
+    .summary-label {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 8px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .summary-value {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    #nodes-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+
+    .node-card {
+      position: relative;
+      transition: all 0.25s ease;
+      border: 1px solid var(--border);
+    }
+
+    .node-card.leader {
+      background: var(--blue-soft);
+      border-color: #bfdbfe;
+    }
+
+    .node-card.dead {
+      opacity: 0.7;
+      background: #f9fafb;
+    }
+
+    .node-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .node-title {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .node-meta {
+      display: grid;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .node-meta strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .node-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .badge-leader {
+      background: #dbeafe;
+      color: #1d4ed8;
+    }
+
+    .badge-follower {
+      background: #f3f4f6;
+      color: #374151;
+    }
+
+    .badge-dead {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+
+    .flash-change {
+      animation: pulseChange 0.8s ease;
+    }
+
+    @keyframes pulseChange {
+      0% { transform: scale(1); }
+      35% { transform: scale(1.015); }
+      100% { transform: scale(1); }
+    }
+
+    .send-form {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr 1.8fr 0.8fr auto;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    input:focus {
+      border-color: #93c5fd;
+      box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.12);
+    }
+
+    button {
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    button:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 14px rgba(15, 23, 42, 0.08);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .kill-btn {
+      margin-top: 16px;
+      width: 100%;
+    }
+
+    .primary-btn {
+      background: var(--text);
+      color: white;
+      border-color: var(--text);
+    }
+
+    .primary-btn:hover:not(:disabled) {
+      background: #0f172a;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      max-height: 520px;
+      overflow-y: auto;
+      font-size: 12px;
+      line-height: 1.5;
+      color: #334155;
+      background: var(--card-muted);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .result-box {
+      margin-top: 10px;
+      background: var(--card-muted);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      min-height: 60px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      color: #334155;
+      overflow-x: auto;
+      white-space: pre-wrap;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      overflow: hidden;
+    }
+
+    th {
+      text-align: left;
+      padding: 12px 10px;
+      font-size: 12px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 14px 10px;
+      border-bottom: 1px solid #eef2f7;
+      font-size: 14px;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .section-title {
+      margin-bottom: 16px;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    @media (max-width: 1100px) {
+      .top-summary,
+      #nodes-row,
+      .row {
+        grid-template-columns: 1fr;
+        display: grid;
+      }
+
+      .send-form {
+        grid-template-columns: 1fr;
+      }
+    }
   </style>
 </head>
 <body>
   <h1>QuorumChat Dashboard</h1>
 
-  <div class="row">
-    <div class="card">
-      <h3>Leader</h3>
-      <div id="leader">-</div>
+  <div class="top-summary">
+    <div class="summary-pill">
+      <div class="summary-label">Leader</div>
+      <div class="summary-value" id="leader-pill">-</div>
     </div>
-    <div class="card">
-      <h3>Alive Nodes</h3>
-      <div id="alive-count">-</div>
+    <div class="summary-pill">
+      <div class="summary-label">Alive Nodes</div>
+      <div class="summary-value" id="alive-pill">-</div>
     </div>
-    <div class="card">
-      <h3>Committed Messages</h3>
-      <div id="msg-count">-</div>
-    </div>
-  </div>
-
-  <div class="row" id="nodes-row"></div>
-
-  <div class="row">
-    <div class="card wide">
-      <h3>Send Message</h3>
-      <input id="conversation_id" placeholder="conversation_id" value="general" />
-      <input id="sender" placeholder="sender" value="alice" />
-      <input id="text" placeholder="message" value="hello world" />
-      <input id="target_node" placeholder="target node" value="1" />
-      <button onclick="sendMessage()">Send</button>
-      <pre id="send-result"></pre>
+    <div class="summary-pill">
+      <div class="summary-label">Committed Messages</div>
+      <div class="summary-value" id="committed-pill">-</div>
     </div>
   </div>
 
+  <div id="nodes-row"></div>
+
   <div class="row">
     <div class="card wide">
-      <h3>Committed Log</h3>
+      <div class="section-title">Send Message</div>
+      <div class="send-form">
+        <input id="conversation_id" placeholder="Conversation" value="general" />
+        <input id="sender" placeholder="Sender" value="alice" />
+        <input id="text" placeholder="Message" value="hello world" />
+        <input id="target_node" placeholder="Node" value="1" />
+        <button class="primary-btn" onclick="sendMessage()">Send</button>
+      </div>
+      <div id="send-result" class="result-box"></div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="card wide">
+      <div class="section-title">Committed Log</div>
       <table>
         <thead>
           <tr>
@@ -68,42 +358,90 @@
     </div>
 
     <div class="card wide">
-      <h3>Event Feed</h3>
+      <div class="section-title">Event Feed</div>
       <div id="events" class="mono"></div>
     </div>
   </div>
 
   <script>
+    let previousLeaderId = null;
+    const previousNodeAlive = {};
+
     async function refresh() {
       const res = await fetch('/state');
       const state = await res.json();
 
-      document.getElementById('leader').textContent = state.leader_id ?? '-';
+      document.getElementById('leader-pill').textContent = state.leader_id ?? '-';
 
       const nodes = Object.values(state.nodes || {});
-      const alive = nodes.filter(n => n.alive).length;
-      document.getElementById('alive-count').textContent = `${alive}/${nodes.length}`;
-      document.getElementById('msg-count').textContent = (state.messages || []).length;
+      const aliveCount = nodes.filter(n => n.alive).length;
+      document.getElementById('alive-pill').textContent = `${aliveCount}/${nodes.length}`;
+
+      const uniqueSeq = new Set((state.messages || []).map(m => m.seq_no));
+      document.getElementById('committed-pill').textContent = uniqueSeq.size;
+
+      const leaderPill = document.getElementById('leader-pill');
+      if (previousLeaderId !== null && String(previousLeaderId) !== String(state.leader_id)) {
+        leaderPill.parentElement.classList.add('flash-change');
+        setTimeout(() => {
+          leaderPill.parentElement.classList.remove('flash-change');
+        }, 800);
+      }
+      previousLeaderId = state.leader_id;
 
       const nodesRow = document.getElementById('nodes-row');
       nodesRow.innerHTML = '';
+
       for (const [nodeId, node] of Object.entries(state.nodes || {})) {
+        const isLeader = String(state.leader_id) === String(nodeId);
+        const wasAlive = previousNodeAlive[nodeId];
+        const aliveChanged = wasAlive !== undefined && wasAlive !== node.alive;
+
         const div = document.createElement('div');
-        div.className = 'card';
+        div.className = `card node-card ${isLeader ? 'leader' : ''} ${node.alive ? '' : 'dead'} ${aliveChanged ? 'flash-change' : ''}`;
+
+        let badgeHtml = '';
+        if (!node.alive) {
+          badgeHtml = `<span class="node-badge badge-dead">DEAD</span>`;
+        } else if (isLeader) {
+          badgeHtml = `<span class="node-badge badge-leader">LEADER</span>`;
+        } else {
+          badgeHtml = `<span class="node-badge badge-follower">FOLLOWER</span>`;
+        }
+
         div.innerHTML = `
-          <h3>Node ${nodeId}</h3>
-          <div>Status: ${node.alive ? 'alive' : 'dead'}</div>
-          <div>Role: ${node.role}</div>
-          <div>Leader: ${node.leader_id ?? '-'}</div>
-          <div>View: ${node.view_id ?? '-'}</div>
-          <div>Log Len: ${node.log_len}</div>
+          <div class="node-header">
+            <div class="node-title">Node ${nodeId}</div>
+            ${badgeHtml}
+          </div>
+
+          <div class="node-meta">
+            <div><strong>Status:</strong> ${node.alive ? 'Alive' : 'Dead'}</div>
+            <div><strong>Role:</strong> ${node.role ?? (isLeader ? 'leader' : 'follower')}</div>
+            <div><strong>Leader:</strong> ${node.leader_id ?? state.leader_id ?? '-'}</div>
+            <div><strong>View:</strong> ${node.view_id ?? '-'}</div>
+            <div><strong>Log Length:</strong> ${node.log_len ?? '-'}</div>
+          </div>
+
+          <button class="kill-btn" onclick="killNode('${nodeId}')" ${node.alive ? '' : 'disabled'}>
+            Kill Node
+          </button>
         `;
+
         nodesRow.appendChild(div);
+        previousNodeAlive[nodeId] = node.alive;
       }
 
       const messagesBody = document.getElementById('messages-body');
       messagesBody.innerHTML = '';
-      for (const msg of (state.messages || [])) {
+
+      const seen = new Set();
+      const committed = [...(state.messages || [])].sort((a, b) => a.seq_no - b.seq_no);
+
+      for (const msg of committed) {
+        if (seen.has(msg.seq_no)) continue;
+        seen.add(msg.seq_no);
+
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td>${msg.seq_no ?? '-'}</td>
@@ -135,7 +473,33 @@
       });
 
       const data = await res.json();
-      document.getElementById('send-result').textContent = JSON.stringify(data, null, 2);
+      const resultBox = document.getElementById('send-result');
+
+      if (data.ok) {
+        const committed = data.committed || data.result?.committed;
+        if (committed) {
+          resultBox.textContent = `Committed seq ${committed.seq_no} on leader ${committed.leader_id}`;
+        } else {
+          resultBox.textContent = `Request succeeded`;
+        }
+      } else {
+        resultBox.textContent = JSON.stringify(data, null, 2);
+      }
+
+      setTimeout(refresh, 300);
+    }
+
+    async function killNode(nodeId) {
+      const res = await fetch('/kill-node', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ target_node: nodeId })
+      });
+
+      const data = await res.json();
+      const resultBox = document.getElementById('send-result');
+      resultBox.textContent = data.ok ? `Kill request sent to node ${nodeId}` : JSON.stringify(data, null, 2);
+
       setTimeout(refresh, 300);
     }
 
